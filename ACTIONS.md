@@ -24,7 +24,7 @@ it. The test step is just `DIFF: SNAPSHOT <args>` / `DIFF: ASSERT_LAYOUT <args>`
 | `elements` | `json` | the controller's `/devices/<id>/elements` list `[{id, x, y, w, h}, …]` (device px); a `{"elements": [...]}` envelope is accepted too |
 | `platform` | `enum` | `android` or `ios` (`DEVICE_PLATFORM`) |
 | `baselines` | `path` | the current case's `snapshots/` directory zipped (members `snapshots/<platform>/<W>x<H>@<scale>x/<name>.png`; an empty zip when the case has none) and uploaded (`Content-Type: application/zip`), passed as `upload:<id>` |
-| `record` | `bool` | MonkeyTester's record mode (`snapshots.record_mode()`) |
+| `record` | `bool` | MonkeyTester's record mode (`test_runner_core.record_mode()`) |
 
 `SNAPSHOT`'s `elements` is optional and marked `"when": "tag_mask"`: it is only
 needed when `args` contains a `tag:` mask. A runner may always send it; without
@@ -71,9 +71,27 @@ host and reads no host paths from requests (a host path is `400 bad_request`).
 ## `SNAPSHOT`
 
 `args`: `<name> [mask=<m>[,<m>…]] [tolerance=<percent>]`, exactly the grammar
-of the old `SNAPSHOT:` step. `<name>` uses letters, digits, `_ . -`. Masks:
-`status_bar`, `nav_bar`, `tag:<testTag>`, `rect:x,y,w,h` (pt/dp). `tolerance`
-is 0–100, default `0.1`.
+of the old `SNAPSHOT:` step. `<name>` is 1–100 characters of letters, digits,
+`_ . -` and starts with a letter or digit. Every other word must be `mask=…` or
+`tolerance=…`. Masks:
+`status_bar`, `nav_bar`, `tag:<testTag>`, `rect:x,y,w,h` (pt/dp); several
+`mask=` words add up. `tolerance` is a percentage from 0 to 100, default `0.1`.
+A trailing `%` is allowed (`tolerance=0.5%`).
+
+Mask sizes, in pt/dp (from `snapshots.py`). An iOS screen counts as "tall"
+when its height is more than twice its width:
+
+| Mask | Android | iOS tall | iOS short |
+|---|---|---|---|
+| `status_bar` (top rows) | 52 | 59 | 20 |
+| `nav_bar` (bottom rows) | 48 | 34 | none |
+
+A `tag:<id>` mask covers every element with that `id`. If no element has it,
+the job ends in `error` (`mask tag:<id> is not on screen`).
+
+The screenshot and the baselines must be 8-bit, non-interlaced PNGs (gray,
+gray + alpha, RGB or RGBA; alpha is ignored). Any other PNG ends the job in
+`error`.
 
 What the plugin does: decode the screenshot, box-average it to 1x
 (`round(px / scale)`), work out the screen class
@@ -131,6 +149,17 @@ the snapshot matches while at most `tolerance` % of the unmasked pixels differ.
 `no-overlap <tag>`, `aligned-left|right|top|bottom|center-x|center-y <tag>`;
 options `tol=N`, `gap>=N`, `gap<=N` (pt/dp, or `N%` of the screen).
 
+- `tol` defaults to 2 pt/dp. It applies to every check except `visible` and
+  `no-overlap`. For `below|above|left-of|right-of`, a gap down to `-tol`
+  still counts as the right side.
+- `N%` is a percentage of the screen height for the vertical checks
+  (`below`, `above`, `centered-y`, `aligned-top|bottom|center-y`) and of the
+  screen width for all others.
+- The check name may be written in any case. `screen` works only as the
+  second tag of `inside`.
+- Elements and the screen arrive in device pixels. They are divided by
+  `screen.scale` before checking.
+
 `job.result` is `{"passed": <bool>, "message": "<text>"}`:
 
 | Outcome | Job state | `job.error.code` |
@@ -170,5 +199,10 @@ most 200 may wait at once (429 `too_many_uploads`).
 ## Timeouts and cancelling
 
 `SNAPSHOT` defaults to 120 s, `ASSERT_LAYOUT` to 30 s (`timeout_ms` may set
-another, at most one hour). At most 4 jobs compare at once; more wait in
+another, at most one hour). A job that runs out of time ends in `timeout`
+(`job.error.code` `timeout`). At most 4 jobs compare at once; more wait in
 `queued`. `POST /jobs/<id>/cancel` ends a job `cancelled`.
+
+`GET /jobs/<id>?wait=N` waits up to `N` seconds (0–60; anything else is
+`400`) for the job to reach a terminal state. Finished jobs stay readable for
+15 minutes. At most 500 are kept; the oldest go first.

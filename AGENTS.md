@@ -83,6 +83,16 @@ Tests need no device and no MonkeyTester checkout. When a change touches the res
 `source` param, also run MonkeyTester's `tests/test_diff_plugin_steps.py` or one runner job
 against this plugin on a scratch port.
 
+## Keeping documentation up to date
+
+Documentation is part of every change, not a follow-up.
+
+- Any change to behavior, endpoints, request/response shapes, config keys, environment variables, ports, CLI flags, step syntax, setup or test commands must update the affected docs (README.md, ACTIONS.md, SECURITY.md) in the same PR. A PR that changes such behavior without updating the docs is incomplete.
+- Before opening a PR, re-read the docs that cover the code you touched and fix anything that is now stale, including examples and tables.
+- Update this AGENTS.md yourself whenever the setup, test commands, workflow or project facts it states change. Do it as part of the change; never ask the user whether to update it.
+- In the PR description, list the doc files you updated, or say why no doc change was needed.
+- If the change affects anything the MonkeyTester website documentation describes (setup, ports, step syntax, plugins, security), add a "Website docs" line to the PR description naming what must change there; otherwise write "Website docs: no change".
+
 ## Hosting and review workflow
 This repo isn't tied to one code host: it can live on GitHub, Gitea/Forgejo, GitLab, Bitbucket or a
 mirror. Find the host from the remote you were asked to work against (`git remote -v`, usually
