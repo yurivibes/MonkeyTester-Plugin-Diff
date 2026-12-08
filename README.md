@@ -178,8 +178,9 @@ Baselines stay in the test case, unchanged:
 screen share a baseline; images are compared at 1x (the capture is
 box-averaged down from device pixels). A pixel differs when any channel moves
 by more than 24; the step passes while at most `tolerance` percent (default
-0.1) of the unmasked pixels differ. A missing baseline fails the step and the
-message lists the screen classes that do have one. In record mode (the
+0.1, a trailing `%` is allowed) of the unmasked pixels differ. A missing
+baseline fails the step and the message lists the screen classes that do
+have one. In record mode (the
 viewer's record checkbox) every SNAPSHOT passes without comparing and the run
 keeps the captures as candidate baselines.
 
@@ -188,7 +189,9 @@ Masks: `status_bar`, `nav_bar` (sized per platform and screen shape),
 ASSERT_LAYOUT checks: `visible`, `inside screen|<tag>`, `centered-x`,
 `centered-y`, `below|above|left-of|right-of <tag> [gap>=N] [gap<=N]`,
 `no-overlap <tag>`, `aligned-left|right|top|bottom|center-x|center-y <tag>`,
-with `tol=N`; numbers are pt/dp, `N%` is percent of the screen width or height.
+with `tol=N` (default 2); numbers are pt/dp, `N%` is percent of the screen
+width or height. The mask sizes and the full rules are in
+[ACTIONS.md](ACTIONS.md).
 
 ## API
 
@@ -215,3 +218,5 @@ The actions, their parameters (with `source`), the upload rules and the exact
 | `security.py` | Bind/token policy and validators (job/upload ids, baseline zip members). See [SECURITY.md](SECURITY.md). |
 | `docs_page.py` | Renders README.md into the `GET /docs` HTML page. Shared verbatim by every MonkeyTester plugin; don't edit the copy here. |
 | `tests/` | Compare tests (ported from MonkeyTester), HTTP contract and action tests, security tests |
+| `flake.nix` | Nix apps: `nix run` (the plugin), `nix run .#tests`; `nix develop` shell |
+| `packaging/` | The systemd user unit (`systemd/monkeytester-diff.service`) and the macOS LaunchAgent (`launchd/com.blackjackfruit.monkeytester-diff.plist`) |

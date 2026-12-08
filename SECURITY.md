@@ -63,6 +63,11 @@ The bind/token rules are the same as the other MonkeyTester plugins
   carry only the exception type).
 - **Identifiers:** job ids must look like `j-<12 hex>`, upload refs like
   `upload:<12 hex>`; anything else is 404/400.
+- **Action inputs** (`diff_plugin.py`): `args` is at most 4096 characters with
+  no NUL. `screen` needs numeric `width`, `height` and `scale` above 0, with
+  `scale` at most 10. `elements` is at most 10000 entries, each with numeric
+  `x, y, w, h` and a string or null `id`. Anything else ends the job in `error`
+  (`bad_input`).
 - **No host paths:** `path` params accept only `upload:<id>` refs. The plugin
   never opens a file a request names.
 - **Uploads:** the kind is read from the bytes (PNG magic or zip). A zip is
