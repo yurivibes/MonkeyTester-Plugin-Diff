@@ -10,7 +10,9 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
+import warnings
 import zipfile
 from unittest import mock
 
@@ -20,6 +22,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 import plugin_server as ps  # noqa: E402
+import plugin_uploads  # noqa: E402
 import security  # noqa: E402
 from plugin_server import PluginServer  # noqa: E402
 from test_plugin import Harness, make_zip  # noqa: E402
@@ -226,12 +229,12 @@ class UploadValidationTests(unittest.TestCase):
         self.refused(buf.getvalue())
 
     def test_size_and_count_caps(self):
-        with mock.patch.object(ps, "MAX_ZIP_MEMBER_BYTES", 100):
+        with mock.patch.object(plugin_uploads, "MAX_ZIP_MEMBER_BYTES", 100):
             self.refused(make_zip({GOOD: png(40, 40, (1, 2, 3)) + b"\0" * 200}), 413)
-        with mock.patch.object(ps, "MAX_ZIP_FILES", 1):
+        with mock.patch.object(plugin_uploads, "MAX_ZIP_FILES", 1):
             self.refused(make_zip({GOOD: png(2, 2),
                                    "snapshots/ios/375x667@2x/b.png": png(2, 2)}), 413)
-        with mock.patch.object(ps, "MAX_UNZIPPED_BYTES", 100):
+        with mock.patch.object(plugin_uploads, "MAX_UNZIPPED_BYTES", 100):
             self.refused(make_zip({GOOD: png(2, 2) + b"\0" * 200}), 413)
 
     def test_zip_bomb_counted_while_inflating(self):
@@ -250,7 +253,7 @@ class UploadValidationTests(unittest.TestCase):
         self.assertEqual(os.listdir(self.root), [])
 
     def test_live_upload_cap(self):
-        with mock.patch.object(ps, "MAX_LIVE_UPLOADS", 2):
+        with mock.patch.object(plugin_uploads, "MAX_LIVE_UPLOADS", 2):
             self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)
             self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)
             code, body = self.h.upload(png(2, 2), "image/png")
@@ -262,6 +265,42 @@ class UploadValidationTests(unittest.TestCase):
         os.utime(old, (0, 0))
         self.h.upload(png(2, 2), "image/png")
         self.assertFalse(os.path.exists(old))
+
+    def test_prune_only_touches_upload_dirs(self):
+        # Before: every entry of the upload root older than the TTL was rmtree'd, so a
+        # PLUGIN_UPLOAD_DIR shared with other files (as the error message suggests: "a
+        # directory of your own") lost them.
+        root = self.h.plugin.uploads.root
+        keep = os.path.join(root, "my-notes")
+        os.makedirs(keep)
+        with open(os.path.join(keep, "todo.txt"), "w") as f:
+            f.write("keep me")
+        os.utime(keep, (0, 0))
+        self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)  # prunes
+        self.assertTrue(os.path.isfile(os.path.join(keep, "todo.txt")))
+
+    def test_duplicate_zip_entry_is_400(self):
+        # Before: the second open(target, "xb") raised FileExistsError -> 500 internal.
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf, warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # zipfile warns about the duplicate name
+            zf.writestr(GOOD, png(2, 2))
+            zf.writestr(GOOD, png(3, 3))
+        code, body = self.h.upload(buf.getvalue(), "application/zip")
+        self.assertEqual((code, body["code"]), (400, "bad_request"))
+        self.assertIn("twice", body["error"])
+        self.assertEqual(os.listdir(self.h.plugin.uploads.root), [])
+
+    def test_upload_in_use_is_not_pruned(self):
+        # Before: an upload nearly an hour old, taken by a job, was deleted by the next
+        # POST /uploads while the job (timeout up to 1 h) still read it.
+        code, body = self.h.upload(png(2, 2), "image/png")
+        ref, path = body["upload"], os.path.dirname(body["path"])
+        aged = time.time() - ps.UPLOAD_TTL_S - 5
+        os.utime(path, (aged, aged))
+        self.assertEqual(self.h.plugin.resolve_path(ref), path)  # what a starting job does
+        self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)  # prunes
+        self.assertTrue(os.path.isdir(path))
 
     def test_bad_upload_refs(self):
         for ref in ("upload:../../etc", "upload:XYZ", "upload:", "upload:0123456789ab"):

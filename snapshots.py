@@ -21,6 +21,7 @@ every SNAPSHOT returns its capture and passes without comparing.
 
 Standard library only: PNG is decoded and encoded here with zlib.
 """
+import math
 import re
 import struct
 import zlib
@@ -238,9 +239,12 @@ def parse_masks(value):
             if len(nums) != 4:
                 raise SnapshotError("rect mask needs rect:x,y,w,h (pt/dp)")
             try:
-                masks.append(("rect", *[float(n) for n in nums]))
+                values = [float(n) for n in nums]
             except ValueError:
+                values = None
+            if values is None or not all(math.isfinite(v) for v in values):
                 raise SnapshotError(f"rect mask {','.join(nums)!r} is not 4 numbers")
+            masks.append(("rect", *values))
             i += 3
         else:
             raise SnapshotError(f"unknown mask {part!r} (status_bar, nav_bar, tag:<id>, "
@@ -342,6 +346,11 @@ def take(name, *, capture_png, platform, scale, snapshot_root,
     px_w, px_h, px = decode_png(capture_png)
     check()
     w, h = logical_size(px_w, px_h, scale)
+    if w > MAX_SIDE or h > MAX_SIDE or w * h > MAX_PIXELS:
+        # A scale far below 1 upscales: 100x100 px at scale 0.001 would be a 100000 x
+        # 100000 image at 1x (30 GB) to allocate and fill.
+        raise SnapshotError(f"screen scale {scale:g} makes the {px_w}x{px_h} px capture "
+                            f"{w}x{h} at 1x, larger than this plugin compares")
     cls = screen_class(platform, px_w, px_h, scale)
     actual = downscale(px_w, px_h, px, w, h)
     check()

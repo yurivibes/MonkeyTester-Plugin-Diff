@@ -14,6 +14,7 @@ import sys
 import tempfile
 import unittest
 import zlib
+from unittest import mock
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -130,6 +131,26 @@ class ArgsTests(unittest.TestCase):
     def test_bad_arguments(self):
         for args in ("", "../x", "home mask=moon", "home tolerance=abc", "home colour=red",
                      "home mask=rect:1,2", "home tolerance=101"):
+            with self.assertRaises(snapshots.SnapshotError, msg=args):
+                snapshots.parse_args(args)
+
+
+class ScaleBoundTests(unittest.TestCase):
+    def test_tiny_scale_is_refused_before_allocating(self):
+        # Before: downscale() was asked for a 100000x100000 image (bytearray of 30 GB, then
+        # a pure-Python loop over it): one SNAPSHOT step could exhaust the host.
+        def no_downscale(*a):
+            raise AssertionError(f"downscale called for {a[3]}x{a[4]}")
+        with mock.patch.object(snapshots, "downscale", no_downscale):
+            with self.assertRaises(snapshots.SnapshotError):
+                snapshots.take("home", capture_png=png(100, 100), platform="ios", scale=0.001,
+                               snapshot_root=None)
+
+    def test_non_finite_rect_mask_is_a_bad_argument(self):
+        # Before: rect:0,0,inf,10 parsed, then int(inf) raised OverflowError in mask_rects:
+        # an "internal plugin error" instead of the argument error.
+        for args in ("home mask=rect:0,0,inf,10", "home mask=rect:nan,0,1,1",
+                     "home mask=rect:0,-Infinity,1,1"):
             with self.assertRaises(snapshots.SnapshotError, msg=args):
                 snapshots.parse_args(args)
 
