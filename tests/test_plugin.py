@@ -333,6 +333,24 @@ class SnapshotTests(unittest.TestCase):
         self.assertIn(body["job"]["state"], ("cancelled", "passed", "failed"))
 
 
+class JobRetentionTests(unittest.TestCase):
+    def test_retention_counts_from_the_finish_not_the_start(self):
+        # Before: a job was pruned JOB_RETENTION_S after it was CREATED, so one that ran
+        # long (timeouts go up to an hour) vanished as soon as it finished, while its caller
+        # was still long-polling: the contract keeps finished jobs >= 10 minutes.
+        h = Harness()
+        self.addCleanup(h.close)
+        manager = h.server.jobs
+        code, job = h.run("ASSERT_LAYOUT", {"args": "logo visible", "screen": SCREEN,
+                                            "elements": ELEMENTS})
+        self.assertEqual(job["state"], "passed")
+        with manager._cond:
+            manager._jobs[job["id"]].created_monotonic -= ps.JOB_RETENTION_S + 60  # long run
+        h.run("ASSERT_LAYOUT", {"args": "logo visible", "screen": SCREEN, "elements": ELEMENTS})
+        code, again = h.call("GET", f"/jobs/{job['id']}")
+        self.assertEqual((code, again.get("state")), (200, "passed"))
+
+
 class KeepAliveTests(unittest.TestCase):
     def setUp(self):
         self.h = Harness()

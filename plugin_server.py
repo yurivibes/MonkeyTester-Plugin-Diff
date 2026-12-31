@@ -283,6 +283,7 @@ class Job:
     log: deque = field(default_factory=lambda: deque(maxlen=JOB_LOG_LINES))
     ctx: JobContext | None = None
     created_monotonic: float = field(default_factory=time.monotonic)
+    finished_monotonic: float | None = None  # retention counts from here (contract: >= 10 min)
     # Upload dirs this job's path params resolved to; deleted when it ends.
     uploads: list = field(default_factory=list)
     # The validated params handed to the action (path params as host paths).
@@ -324,15 +325,16 @@ class JobManager:
                 setattr(job, k, v)
             if state in TERMINAL_STATES:
                 job.finished_ms = now_ms()
+                job.finished_monotonic = time.monotonic()
             self._cond.notify_all()
 
     def _prune(self) -> None:
         cutoff = time.monotonic() - JOB_RETENTION_S
         done = sorted((j for j in self._jobs.values() if j.state in TERMINAL_STATES),
-                      key=lambda j: j.created_monotonic)
+                      key=lambda j: j.finished_monotonic or j.created_monotonic)
         excess = len(done) - MAX_RETAINED_JOBS
         for i, j in enumerate(done):
-            if j.created_monotonic < cutoff or i < excess:
+            if (j.finished_monotonic or j.created_monotonic) < cutoff or i < excess:
                 del self._jobs[j.id]
 
     # -- API ------------------------------------------------------------
