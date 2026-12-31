@@ -263,6 +263,19 @@ class UploadValidationTests(unittest.TestCase):
         self.h.upload(png(2, 2), "image/png")
         self.assertFalse(os.path.exists(old))
 
+    def test_prune_only_touches_upload_dirs(self):
+        # Before: every entry of the upload root older than the TTL was rmtree'd, so a
+        # PLUGIN_UPLOAD_DIR shared with other files (as the error message suggests: "a
+        # directory of your own") lost them.
+        root = self.h.plugin.uploads.root
+        keep = os.path.join(root, "my-notes")
+        os.makedirs(keep)
+        with open(os.path.join(keep, "todo.txt"), "w") as f:
+            f.write("keep me")
+        os.utime(keep, (0, 0))
+        self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)  # prunes
+        self.assertTrue(os.path.isfile(os.path.join(keep, "todo.txt")))
+
     def test_bad_upload_refs(self):
         for ref in ("upload:../../etc", "upload:XYZ", "upload:", "upload:0123456789ab"):
             code, body = self.h.call("POST", "/jobs", {"action": "SNAPSHOT", "params": {

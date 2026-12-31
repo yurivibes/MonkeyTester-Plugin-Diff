@@ -522,6 +522,8 @@ class Uploads:
     def _prune(self) -> None:
         cutoff = time.time() - UPLOAD_TTL_S
         for name in os.listdir(self.root):
+            if not security.is_upload_id(name):
+                continue  # not ours: PLUGIN_UPLOAD_DIR may be a directory with other content
             p = os.path.join(self.root, name)
             try:
                 if os.path.getmtime(p) < cutoff:
