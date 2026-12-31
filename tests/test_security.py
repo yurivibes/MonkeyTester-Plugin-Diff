@@ -10,6 +10,7 @@ import stat
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 import zipfile
 from unittest import mock
@@ -275,6 +276,17 @@ class UploadValidationTests(unittest.TestCase):
         os.utime(keep, (0, 0))
         self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)  # prunes
         self.assertTrue(os.path.isfile(os.path.join(keep, "todo.txt")))
+
+    def test_upload_in_use_is_not_pruned(self):
+        # Before: an upload nearly an hour old, taken by a job, was deleted by the next
+        # POST /uploads while the job (timeout up to 1 h) still read it.
+        code, body = self.h.upload(png(2, 2), "image/png")
+        ref, path = body["upload"], os.path.dirname(body["path"])
+        aged = time.time() - ps.UPLOAD_TTL_S - 5
+        os.utime(path, (aged, aged))
+        self.assertEqual(self.h.plugin.resolve_path(ref), path)  # what a starting job does
+        self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)  # prunes
+        self.assertTrue(os.path.isdir(path))
 
     def test_bad_upload_refs(self):
         for ref in ("upload:../../etc", "upload:XYZ", "upload:", "upload:0123456789ab"):
