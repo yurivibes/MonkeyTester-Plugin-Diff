@@ -22,7 +22,9 @@ anything; that section is the single source for them. In short:
   work as written, fix it in the same PR.
 
 ## Critical Rules
-- **The plugin API is a contract.** `plugin_server.py` implements `PLUGIN_API.md` from the
+- **The plugin API is a contract.** `plugin_server.py` (HTTP layer, `Plugin`, `PluginServer`) with
+  `plugin_jobs.py` (jobs), `plugin_uploads.py` (uploads) and `plugin_actions.py` (action schema,
+  outcomes) implements `PLUGIN_API.md` from the
   MonkeyTester repo (contract_version 1), including its **runner-supplied params**: a param
   spec carrying `"source": "<kind>"` (`args`, `screenshot`, `screen`, `elements`, `platform`,
   `baselines`, `record`) is filled by the runner, never by the test author. Don't add or change
@@ -47,7 +49,7 @@ anything; that section is the single source for them. In short:
 - **Untrusted input.** Uploaded zips must contain only
   `snapshots/(android|ios)/<W>x<H>@<scale>x/<name>.png` members (same rule as MonkeyTester's
   `SNAPSHOT_PATH_RE`); anything else, `..` or absolute paths reject the whole zip. Keep the
-  size caps in `plugin_server.py` (`MAX_*`) and the checks in `diff_plugin.py`
+  size caps in `plugin_uploads.py` / `plugin_server.py` (`MAX_*`) and the checks in `diff_plugin.py`
   (`check_screen`, `check_elements`, `_check_args`). Path params accept only `upload:<id>`.
 - **Network rule (family-wide):** default bind `127.0.0.1`; on any non-loopback bind the plugin
   refuses to start without `PLUGIN_TOKEN` (`X-Plugin-Token`, compared with
@@ -55,6 +57,9 @@ anything; that section is the single source for them. In short:
 - **No device code.** The plugin never calls the Mobile Controller, adb or Appium; capturing is
   the runner's job (`needs_device: false`, a `device` value is refused).
 - **Must run on Linux and macOS.**
+- **`plugin_server` re-exports the split-out modules' names** so `import plugin_server as ps;
+  ps.<name>` keeps working; tests that patch a constant must patch the module that reads it
+  (`plugin_uploads.MAX_ZIP_FILES`, not `ps.MAX_ZIP_FILES`).
 - Keep ACTIONS.md in step with the actions built in `diff_plugin.py`.
 - **`GET /docs` renders README.md** through `docs_page.py`, a renderer copied verbatim into every
   MonkeyTester plugin: don't edit the copy here (report a renderer bug instead). `/health`
