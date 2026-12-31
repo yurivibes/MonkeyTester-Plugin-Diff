@@ -598,7 +598,12 @@ class Uploads:
                     target = os.path.join(files_dir, info.filename)
                     os.makedirs(os.path.dirname(target), mode=0o700, exist_ok=True)
                     size = 0
-                    with zf.open(info) as src, open(target, "xb") as out:
+                    try:
+                        out = open(target, "xb")
+                    except FileExistsError:
+                        raise HttpError(400, "bad_request",
+                                        f"zip entry {info.filename!r} appears twice") from None
+                    with zf.open(info) as src, out:
                         while True:
                             chunk = src.read(1 << 16)
                             if not chunk:

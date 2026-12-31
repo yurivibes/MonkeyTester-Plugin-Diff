@@ -12,6 +12,7 @@ import sys
 import tempfile
 import time
 import unittest
+import warnings
 import zipfile
 from unittest import mock
 
@@ -276,6 +277,18 @@ class UploadValidationTests(unittest.TestCase):
         os.utime(keep, (0, 0))
         self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)  # prunes
         self.assertTrue(os.path.isfile(os.path.join(keep, "todo.txt")))
+
+    def test_duplicate_zip_entry_is_400(self):
+        # Before: the second open(target, "xb") raised FileExistsError -> 500 internal.
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w") as zf, warnings.catch_warnings():
+            warnings.simplefilter("ignore")  # zipfile warns about the duplicate name
+            zf.writestr(GOOD, png(2, 2))
+            zf.writestr(GOOD, png(3, 3))
+        code, body = self.h.upload(buf.getvalue(), "application/zip")
+        self.assertEqual((code, body["code"]), (400, "bad_request"))
+        self.assertIn("twice", body["error"])
+        self.assertEqual(os.listdir(self.h.plugin.uploads.root), [])
 
     def test_upload_in_use_is_not_pruned(self):
         # Before: an upload nearly an hour old, taken by a job, was deleted by the next
