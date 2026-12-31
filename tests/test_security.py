@@ -22,6 +22,7 @@ sys.path.insert(0, ROOT)
 sys.path.insert(0, HERE)
 
 import plugin_server as ps  # noqa: E402
+import plugin_uploads  # noqa: E402
 import security  # noqa: E402
 from plugin_server import PluginServer  # noqa: E402
 from test_plugin import Harness, make_zip  # noqa: E402
@@ -228,12 +229,12 @@ class UploadValidationTests(unittest.TestCase):
         self.refused(buf.getvalue())
 
     def test_size_and_count_caps(self):
-        with mock.patch.object(ps, "MAX_ZIP_MEMBER_BYTES", 100):
+        with mock.patch.object(plugin_uploads, "MAX_ZIP_MEMBER_BYTES", 100):
             self.refused(make_zip({GOOD: png(40, 40, (1, 2, 3)) + b"\0" * 200}), 413)
-        with mock.patch.object(ps, "MAX_ZIP_FILES", 1):
+        with mock.patch.object(plugin_uploads, "MAX_ZIP_FILES", 1):
             self.refused(make_zip({GOOD: png(2, 2),
                                    "snapshots/ios/375x667@2x/b.png": png(2, 2)}), 413)
-        with mock.patch.object(ps, "MAX_UNZIPPED_BYTES", 100):
+        with mock.patch.object(plugin_uploads, "MAX_UNZIPPED_BYTES", 100):
             self.refused(make_zip({GOOD: png(2, 2) + b"\0" * 200}), 413)
 
     def test_zip_bomb_counted_while_inflating(self):
@@ -252,7 +253,7 @@ class UploadValidationTests(unittest.TestCase):
         self.assertEqual(os.listdir(self.root), [])
 
     def test_live_upload_cap(self):
-        with mock.patch.object(ps, "MAX_LIVE_UPLOADS", 2):
+        with mock.patch.object(plugin_uploads, "MAX_LIVE_UPLOADS", 2):
             self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)
             self.assertEqual(self.h.upload(png(2, 2), "image/png")[0], 201)
             code, body = self.h.upload(png(2, 2), "image/png")
