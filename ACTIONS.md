@@ -205,4 +205,4 @@ another, at most one hour). A job that runs out of time ends in `timeout`
 
 `GET /jobs/<id>?wait=N` waits up to `N` seconds (0–60; anything else is
 `400`) for the job to reach a terminal state. Finished jobs stay readable for
-15 minutes. At most 500 are kept; the oldest go first.
+15 minutes after they finish. At most 500 are kept; the oldest go first.

@@ -81,7 +81,11 @@ The bind/token rules are the same as the other MonkeyTester plugins
   headers) → 413. A refused upload leaves nothing on disk. The upload root is
   created `0700` and must be a real directory owned by the plugin's user.
 - **Short-lived uploads:** an upload is deleted when the job that used it ends;
-  an unused one after an hour; at most 200 wait at once (429).
+  an unused one after an hour (counted from its last use by a job); at most 200
+  wait at once (429). The hourly prune only touches upload directories
+  (`<12 hex>`), never other entries of `PLUGIN_UPLOAD_DIR`.
+- **Image size at 1x:** a `screen.scale` that would make the 1x image larger than
+  the decoder's caps (below) is refused before anything is allocated.
 - **Image decoding:** PNGs are decoded in pure Python (`snapshots.py`). Images
   over 16384 px on a side or 4096 × 10240 pixels in total are refused before
   inflating, and the image data is inflated only up to the size the header

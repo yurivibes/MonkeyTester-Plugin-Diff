@@ -2,7 +2,9 @@
 
 Implements the HTTP side of PLUGIN_API.md (in the MonkeyTester repo): health,
 devices, actions, jobs (start / long-poll wait / cancel), uploads and the
-docs page. Adapted from MonkeyTester-Plugin-Server's plugin_server.py for a
+docs page. The job engine lives in plugin_jobs.py, upload storage in
+plugin_uploads.py and the action schema in plugin_actions.py; every name of
+those modules is re-exported here. Adapted from MonkeyTester-Plugin-Server's plugin_server.py for a
 plugin without hardware: no events, every action is `needs_device: false`,
 uploads take a PNG or a baselines zip and are deleted once a job used them.
 It knows nothing about images: a plugin hands it a `Plugin` object (see

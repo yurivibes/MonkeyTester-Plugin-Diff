@@ -214,7 +214,10 @@ The actions, their parameters (with `source`), the upload rules and the exact
 | `diff_plugin.py` | The DIFF plugin: the SNAPSHOT and ASSERT_LAYOUT actions, input checks, `main()` |
 | `snapshots.py` | PNG codec, screen classes, masks and the image compare (ported from MonkeyTester) |
 | `layout.py` | The ASSERT_LAYOUT checks (ported verbatim from MonkeyTester) |
-| `plugin_server.py` | The generic plugin API server: jobs, long-poll waits, uploads, `/docs`. No image code. |
+| `plugin_server.py` | The generic plugin API server: the `Plugin` base class, the HTTP handler (auth, routes, body limits, `/health`, `/docs`) and `PluginServer`. Re-exports every name of the three modules below. No image code. |
+| `plugin_jobs.py` | Jobs: start, long-poll waits, cancel, the deadline watchdog, the concurrent-job pool and retention of finished jobs |
+| `plugin_uploads.py` | `POST /uploads` storage: PNG or validated baselines zip, size caps (`MAX_*`), single use and the 1 h TTL |
+| `plugin_actions.py` | Action outcomes (`ActionFailed`, `ActionError`, …), `HttpError`, the `Param`/`Action` schema and param validation |
 | `security.py` | Bind/token policy and validators (job/upload ids, baseline zip members). See [SECURITY.md](SECURITY.md). |
 | `docs_page.py` | Renders README.md into the `GET /docs` HTML page. Shared verbatim by every MonkeyTester plugin; don't edit the copy here. |
 | `tests/` | Compare tests (ported from MonkeyTester), HTTP contract and action tests, security tests |
