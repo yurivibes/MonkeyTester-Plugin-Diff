@@ -333,6 +333,24 @@ class SnapshotTests(unittest.TestCase):
         self.assertIn(body["job"]["state"], ("cancelled", "passed", "failed"))
 
 
+class KeepAliveTests(unittest.TestCase):
+    def setUp(self):
+        self.h = Harness()
+        self.addCleanup(self.h.close)
+
+    def test_unread_body_does_not_poison_the_next_request(self):
+        # Before: GET /health (or POST /jobs/<id>/cancel, which MonkeyTester sends with
+        # `{}`) answered 200 but left the body unread on the HTTP/1.1 connection, and the
+        # next request on it was parsed as `{}GET /health ...` -> 400.
+        conn = http.client.HTTPConnection("127.0.0.1", self.h.server.port, timeout=10)
+        self.addCleanup(conn.close)
+        for _ in range(2):
+            conn.request("GET", "/health", body=b"{}", headers={"Content-Type": "application/json"})
+            resp = conn.getresponse()
+            resp.read()
+            self.assertEqual(resp.status, 200)
+
+
 class LayoutActionTests(unittest.TestCase):
     def setUp(self):
         self.h = Harness()

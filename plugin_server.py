@@ -765,6 +765,19 @@ def make_handler(plugin: Plugin, jobs: JobManager, token: str | None):
                 raise HttpError(400, "bad_request", "body shorter than its Content-Length")
             return data
 
+        def _discard_body(self) -> None:
+            """Read and drop a body no route consumed; close the connection when it
+            can't be skipped safely (bad length, chunked, over MAX_JSON_BYTES)."""
+            try:
+                n = int((self.headers.get("Content-Length") or "").strip())
+            except ValueError:
+                n = -1
+            if 0 <= n <= MAX_JSON_BYTES and not self.headers.get("Transfer-Encoding"):
+                self.rfile.read(n)
+                self._body_done = True
+            else:
+                self.close_connection = True
+
         def _json_body(self):
             raw = self._body(MAX_JSON_BYTES)
             try:
@@ -784,6 +797,11 @@ def make_handler(plugin: Plugin, jobs: JobManager, token: str | None):
                     self._auth()
                 query = {k: v[-1] for k, v in parse_qs(url.query).items()}
                 self._route(method, parts, query)
+                if not self._body_done:
+                    # A route that ignores its body (GET, POST /jobs/<id>/cancel with the
+                    # client's `{}`) left it unread: it would be parsed as the next request
+                    # on this keep-alive connection.
+                    self._discard_body()
             except HttpError as e:
                 self._error(e)
             except (BrokenPipeError, ConnectionResetError, socket.timeout):
